@@ -70,11 +70,11 @@ func TestResolveInvalidLinkOverrides(t *testing.T) {
 		},
 		"outside grid": {
 			entry: LinkOverrideEntry{SrcTileX: intPtr(0), SrcTileY: intPtr(0), DstTileX: intPtr(4), DstTileY: intPtr(0)},
-			want:  "out-of-range tile (4,0)",
+			want:  "outside the 4x1 grid",
 		},
 		"self link": {
 			entry: LinkOverrideEntry{SrcTileX: intPtr(1), SrcTileY: intPtr(0), DstTileX: intPtr(1), DstTileY: intPtr(0)},
-			want:  "links to itself",
+			want:  "connects a tile to itself",
 		},
 	}
 

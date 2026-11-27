@@ -771,17 +771,21 @@ func resolveLinkOverride(rows, cols int, entry LinkOverrideEntry) (config.LinkOv
 		DstY:      *entry.DstTileY,
 		Existence: defaultOrBool(entry.Existence, true),
 	}
-	for _, coord := range [][2]int{{link.SrcX, link.SrcY}, {link.DstX, link.DstY}} {
-		if coord[0] < 0 || coord[0] >= cols || coord[1] < 0 || coord[1] >= rows {
-			return config.LinkOverride{}, fmt.Errorf(
-				"out-of-range tile (%d,%d) for grid %dx%d",
-				coord[0], coord[1], cols, rows,
-			)
-		}
+
+	inGrid := func(x, y int) bool {
+		return x >= 0 && x < cols && y >= 0 && y < rows
 	}
+	if !inGrid(link.SrcX, link.SrcY) || !inGrid(link.DstX, link.DstY) {
+		return config.LinkOverride{}, fmt.Errorf(
+			"link (%d,%d)->(%d,%d) is outside the %dx%d grid",
+			link.SrcX, link.SrcY, link.DstX, link.DstY, cols, rows,
+		)
+	}
+
 	if link.SrcX == link.DstX && link.SrcY == link.DstY {
 		return config.LinkOverride{}, fmt.Errorf(
-			"tile (%d,%d) links to itself", link.SrcX, link.SrcY,
+			"link (%d,%d)->(%d,%d) connects a tile to itself",
+			link.SrcX, link.SrcY, link.DstX, link.DstY,
 		)
 	}
 
