@@ -267,6 +267,11 @@ func (b Builder) Build(name string) *Core {
 		b.makePort(c, side, incomingBufCap, outgoingBufCap)
 	}
 
+	c.dataSides = append([]cgra.Side{
+		cgra.North, cgra.East, cgra.South, cgra.West,
+		cgra.NorthEast, cgra.NorthWest, cgra.SouthEast, cgra.SouthWest,
+	}, skipLinkSides...)
+
 	return c
 }
 
