@@ -50,6 +50,12 @@ var skipLinkSideRegistry = struct {
 	names  []string
 }{byName: make(map[string]Side)}
 
+// IsAdjacent reports whether (dx, dy) points to one of the 8 neighbors.
+func IsAdjacent(dx, dy int) bool {
+	return (dx != 0 || dy != 0) &&
+		dx >= -1 && dx <= 1 && dy >= -1 && dy <= 1
+}
+
 // RegisterSkipLinkSide returns the side named "X<dx>Y<dy>", registering it if needed.
 func RegisterSkipLinkSide(dx, dy int) Side {
 	if dx >= -1 && dx <= 1 && dy >= -1 && dy <= 1 {
