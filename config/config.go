@@ -214,7 +214,7 @@ func (d DeviceBuilder) skipLinks() []LinkOverride {
 	for _, link := range d.linkOverrides {
 		d.mustBeValidLink(link)
 
-		// Ignore existence. Zeonica only adds links to the mesh.
+		// Skip existence: false. Zeonica only adds links to the mesh.
 		if !link.Existence {
 			continue
 		}
