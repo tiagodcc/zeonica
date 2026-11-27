@@ -89,6 +89,7 @@ type ResolvedConfig struct {
 	LinkLatency                   int
 	LinkBandwidth                 int
 	LinkTimingModel               string
+	LinkOverrides                 []config.LinkOverride
 	ProgramYAML                   string
 	ReportName                    string
 	QueueWatches                  []core.QueueWatchSpec
@@ -362,6 +363,14 @@ func ResolveWithSpecPath(spec ArchSpec, specPath, testName string) (ResolvedConf
 	if err != nil {
 		return ResolvedConfig{}, err
 	}
+	resolved.LinkOverrides, err = resolveLinkOverrides(
+		resolved.Rows,
+		resolved.Columns,
+		spec.LinkOverrides,
+	)
+	if err != nil {
+		return ResolvedConfig{}, err
+	}
 
 	return resolved, nil
 }
@@ -419,6 +428,7 @@ func BuildRuntime(cfg ResolvedConfig, overrides *BuildOverrides) (*Runtime, erro
 		WithRegisterCount(cfg.NumRegisters).
 		WithLocalMemoryWords(cfg.LocalMemoryWords).
 		WithVectorConfig(cfg.EnableVectorPE, cfg.VectorLanes).
+		WithLinkOverrides(cfg.LinkOverrides).
 		Build(cfg.DeviceName)
 
 	if cfg.LinkTimingModel == linkTimingModelParseOnly {
@@ -720,6 +730,62 @@ func resolveMemoryShare(mode string, rows, cols int, entries []MemoryShareEntry)
 		share[[2]int{entry.TileX, entry.TileY}] = entry.Group
 	}
 	return share, nil
+}
+
+func resolveLinkOverrides(rows, cols int, entries []LinkOverrideEntry) ([]config.LinkOverride, error) {
+	if len(entries) == 0 {
+		return nil, nil
+	}
+
+	links := make([]config.LinkOverride, 0, len(entries))
+	for idx, entry := range entries {
+		link, err := resolveLinkOverride(rows, cols, entry)
+		if err != nil {
+			return nil, fmt.Errorf("link_overrides[%d]: %w", idx, err)
+		}
+		links = append(links, link)
+	}
+	return links, nil
+}
+
+func resolveLinkOverride(rows, cols int, entry LinkOverrideEntry) (config.LinkOverride, error) {
+	fields := []struct {
+		name  string
+		value *int
+	}{
+		{"src_tile_x", entry.SrcTileX},
+		{"src_tile_y", entry.SrcTileY},
+		{"dst_tile_x", entry.DstTileX},
+		{"dst_tile_y", entry.DstTileY},
+	}
+	for _, field := range fields {
+		if field.value == nil {
+			return config.LinkOverride{}, fmt.Errorf("%s is required", field.name)
+		}
+	}
+
+	link := config.LinkOverride{
+		SrcX:      *entry.SrcTileX,
+		SrcY:      *entry.SrcTileY,
+		DstX:      *entry.DstTileX,
+		DstY:      *entry.DstTileY,
+		Existence: defaultOrBool(entry.Existence, true),
+	}
+	for _, coord := range [][2]int{{link.SrcX, link.SrcY}, {link.DstX, link.DstY}} {
+		if coord[0] < 0 || coord[0] >= cols || coord[1] < 0 || coord[1] >= rows {
+			return config.LinkOverride{}, fmt.Errorf(
+				"out-of-range tile (%d,%d) for grid %dx%d",
+				coord[0], coord[1], cols, rows,
+			)
+		}
+	}
+	if link.SrcX == link.DstX && link.SrcY == link.DstY {
+		return config.LinkOverride{}, fmt.Errorf(
+			"tile (%d,%d) links to itself", link.SrcX, link.SrcY,
+		)
+	}
+
+	return link, nil
 }
 
 func defaultMemoryShare(rows, cols int) map[[2]int]int {
